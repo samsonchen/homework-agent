@@ -140,9 +140,16 @@ async def test_index_served(tmp_path):
 
 async def test_broadcaster_fanout():
     b = Broadcaster()
-    agen = b.subscribe()
-    task = asyncio.create_task(agen.__anext__())
-    await asyncio.sleep(0)
-    b.publish({"type": "x"})
-    assert await asyncio.wait_for(task, 1) == {"type": "x"}
-    await agen.aclose()
+    with b.listen() as q:
+        b.publish({"type": "x"})
+        assert await asyncio.wait_for(q.get(), 1) == {"type": "x"}
+    b.publish({"type": "y"})
+    assert q.empty()
+
+
+async def test_broadcaster_close_wakes_listeners():
+    b = Broadcaster()
+    with b.listen() as q:
+        b.close()
+        assert await asyncio.wait_for(q.get(), 1) is None
+    assert b.closed

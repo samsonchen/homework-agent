@@ -13,7 +13,7 @@
    - `approve_leave` 回傳 `conflict`：比對 `new_reasons`。跟其中任一則重複就呼叫 `reject_leave`（`duplicate`）；不重複就再呼叫一次 `approve_leave`，帶上 `rechecked_against` = 回傳的 `checked_up_to`。
    - 回傳 `already_approved`：呼叫 `reject_leave`（`already_approved`）。
    - 回傳 `error`：依訊息修正參數後重試。
-   - 回傳 `ok` 或 `rejected_by_system`：結束，不要再呼叫任何工具。
+   - 回傳 `ok` 或 `rejected_by_system`：立刻結束。不要再呼叫任何工具，也不要輸出任何總結文字。
 
 # 回覆內文（`body`）
 
@@ -24,4 +24,4 @@
 
 # 速度
 
-使用者必須在一分鐘內收到回覆。不要多做思考或多餘的工具呼叫，照上面的步驟儘快完成。
+使用者必須在一分鐘內收到回覆。不要多做思考或多餘的工具呼叫，照上面的步驟儘快完成。全程只呼叫工具，不要輸出任何說明或總結文字。

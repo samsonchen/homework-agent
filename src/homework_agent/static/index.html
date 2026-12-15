@@ -246,7 +246,7 @@ function deliveryHtml(c) {
   if (c.deliveryFailed) return `<span class="delivery push">送出失敗</span>`;
   if (!c.delivery) return "";
   const m = c.delivery.method;
-  const label = m === "reply" ? "已回覆" : m === "push" ? "push 送出" : "模擬";
+  const label = m === "reply" ? "已回覆" : m === "push" ? "push 送出" : "完成";
   return `<span class="delivery ${m === "push" ? "push" : ""}">${label}｜${c.delivery.elapsed_seconds} 秒</span>`;
 }
 

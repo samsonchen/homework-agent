@@ -81,24 +81,19 @@ def create_app(*, settings: Settings, pipeline, line, log: EventLog, broadcaster
     @app.get("/events")
     async def events(request: Request):
         async def stream():
-            live = broadcaster.subscribe()
-            # Subscribe before replaying so nothing published in between is lost.
-            next_live = asyncio.ensure_future(live.__anext__())
-            try:
+            # Subscribe before replaying history so nothing published in between is lost.
+            with broadcaster.listen() as queue:
                 for e in log.read_all():
                     yield f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
-                while True:
-                    done, _ = await asyncio.wait({next_live}, timeout=15)
-                    if await request.is_disconnected():
-                        break
-                    if not done:
+                while not broadcaster.closed and not await request.is_disconnected():
+                    try:
+                        e = await asyncio.wait_for(queue.get(), timeout=15)
+                    except TimeoutError:
                         yield ": ping\n\n"
                         continue
-                    yield f"data: {json.dumps(next_live.result(), ensure_ascii=False)}\n\n"
-                    next_live = asyncio.ensure_future(live.__anext__())
-            finally:
-                next_live.cancel()
-                await live.aclose()
+                    if e is None:
+                        break
+                    yield f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
         return StreamingResponse(stream(), media_type="text/event-stream",
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
