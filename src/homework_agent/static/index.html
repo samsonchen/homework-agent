@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>天天請假人資長</title>
+<style>
+  :root {
+    --desk: #1c2b2a;        /* dark green desk */
+    --desk-edge: #243837;
+    --paper: #e3ede1;       /* carbon-copy leave form */
+    --paper-line: #b9cbb6;
+    --ink: #1f2d3d;         /* blue-black ink */
+    --ink-soft: #5a6b74;
+    --seal: #c0392b;        /* vermilion seal paste */
+    --pass: #2f7d4f;
+    --chalk: #e8efe6;       /* text on the desk */
+    --chalk-dim: #9fb3ad;
+    --serif: "Songti TC", "Noto Serif TC", "PMingLiU", serif;
+    --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--desk);
+    color: var(--chalk);
+    font: 20px/1.55 var(--sans);
+    display: grid;
+    grid-template-columns: 560px 1fr;
+    overflow: hidden;
+  }
+
+  /* Left column: how to take part, counts, leaderboard */
+  aside {
+    background: var(--desk-edge);
+    padding: 36px 36px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    overflow: hidden;
+  }
+  h1 {
+    font: 900 64px/1.1 var(--serif);
+    margin: 0;
+    letter-spacing: 0.04em;
+  }
+  .join { display: flex; gap: 22px; align-items: center; }
+  .join img { width: 170px; height: 170px; background: #fff; padding: 8px; border-radius: 6px; }
+  .join .id { font: 700 34px/1.2 var(--sans); }
+  .join p { margin: 6px 0 0; color: var(--chalk-dim); font-size: 19px; }
+
+  .template {
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 4px;
+    padding: 18px 22px;
+  }
+  .template h2 { font: 700 24px/1.2 var(--serif); margin: 0 0 10px; }
+  .template dl { margin: 0; display: grid; grid-template-columns: 5.5em 1fr; border-top: 1px solid var(--paper-line); }
+  .template dt, .template dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--paper-line); }
+  .template dt { font-weight: 700; }
+  .template p { margin: 10px 0 0; font-size: 18px; color: var(--ink-soft); }
+
+  .counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: center; }
+  .counts b { display: block; font: 800 46px/1 var(--serif); }
+  .counts span { color: var(--chalk-dim); font-size: 18px; }
+
+  .board h2 { font: 700 28px/1.2 var(--serif); margin: 0 0 8px; }
+  .board ol { margin: 0; padding: 0; list-style: none; }
+  .board li { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 8px; padding: 5px 0; border-bottom: 1px solid #ffffff14; font-size: 22px; }
+  .board li .rank { color: var(--chalk-dim); }
+  .board li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board li .pts { font: 700 24px/1.4 var(--serif); }
+  .board .empty { color: var(--chalk-dim); font-size: 19px; }
+
+  .sim { margin-top: auto; display: grid; grid-template-columns: 8em 1fr auto; gap: 8px; }
+  .sim input, .sim textarea, .sim button { font: 16px var(--sans); border-radius: 4px; border: 1px solid #ffffff30; background: #0000002a; color: var(--chalk); padding: 6px 8px; }
+  .sim textarea { grid-column: 1 / 3; height: 3.2em; resize: none; }
+  .sim button { grid-row: 1 / 3; grid-column: 3; cursor: pointer; }
+  .sim :focus-visible, button:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
+
+  /* Right: live feed of leave forms */
+  main { overflow: hidden; padding: 30px 40px; }
+  #feed { display: flex; flex-direction: column; gap: 22px; }
+  .waiting { color: var(--chalk-dim); font: 30px/1.5 var(--serif); margin-top: 30vh; text-align: center; }
+
+  .form {
+    position: relative;
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 4px;
+    padding: 20px 26px 18px;
+    display: grid;
+    grid-template-columns: 1fr 170px;
+    column-gap: 20px;
+  }
+  .form.ignored { opacity: 0.55; }
+  .form header { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 16px; border-bottom: 2px solid var(--ink); padding-bottom: 6px; margin-bottom: 10px; }
+  .form header .who { font: 800 32px/1.2 var(--serif); }
+  .form header .meta { color: var(--ink-soft); font-size: 18px; }
+  .form header .delivery { margin-left: auto; font-size: 18px; color: var(--ink-soft); }
+  .form header .delivery.push { color: var(--seal); font-weight: 700; }
+  .letter { font-size: 23px; white-space: pre-wrap; word-break: break-word; max-height: 7.8em; overflow: hidden; }
+  .steps { margin: 10px 0 0; padding: 0; list-style: none; font-size: 17px; color: var(--ink-soft); }
+  .steps li::before { content: "▸ "; }
+  .steps li.alert { color: var(--seal); font-weight: 700; }
+  .result { margin-top: 10px; border-top: 1px dashed var(--paper-line); padding-top: 10px; font-size: 20px; }
+  .result .scores { display: flex; gap: 22px; font: 700 22px/1.4 var(--serif); }
+  .result .total { color: var(--pass); }
+  .result .why { color: var(--ink-soft); font-size: 17px; margin: 4px 0; }
+  .result .comment { font-weight: 700; }
+
+  .seal {
+    grid-column: 2; grid-row: 2 / span 3;
+    align-self: start; justify-self: center;
+    width: 150px; height: 150px;
+    border: 7px solid var(--seal);
+    border-radius: 10px;
+    color: var(--seal);
+    display: grid; place-items: center;
+    font: 900 92px/1 var(--serif);
+    transform: rotate(-12deg);
+    opacity: 0.88;
+  }
+  .seal.pending { border-style: dashed; border-color: var(--paper-line); color: var(--paper-line); font-size: 30px; transform: none; }
+  .seal.fail { border-color: #b7791f; color: #b7791f; font-size: 56px; }
+  .seal.stamped { animation: stamp 420ms cubic-bezier(.2, 1.6, .4, 1) both; }
+  @keyframes stamp {
+    from { transform: rotate(-12deg) scale(2.2); opacity: 0; }
+    to   { transform: rotate(-12deg) scale(1); opacity: 0.88; }
+  }
+  @media (prefers-reduced-motion: reduce) { .seal.stamped { animation: none; } }
+
+  @media (max-width: 1100px) {
+    body { grid-template-columns: 1fr; overflow: auto; }
+    aside { overflow: visible; }
+    .form { grid-template-columns: 1fr 110px; }
+    .seal { width: 100px; height: 100px; font-size: 60px; }
+  }
+</style>
+</head>
+<body>
+<aside>
+  <h1>天天請假人資長</h1>
+  <div class="join">
+    <img id="qr" alt="LINE 加好友 QR code" hidden>
+    <div>
+      <div class="id" id="oa-id"></div>
+      <p>用 LINE 掃描加入好友，<br>傳一封請假信給人資長。</p>
+    </div>
+  </div>
+  <section class="template">
+    <h2>請假信要寫清楚</h2>
+    <dl>
+      <dt>什麼時候</dt><dd>哪一天、哪個時段，虛構的也行</dd>
+      <dt>請多久</dt><dd>半天、三天、直到貓原諒我</dd>
+      <dt>為什麼</dt><dd>要具體，「生病」要說什麼病</dd>
+    </dl>
+    <p>要好笑，也要合邏輯。別人准過的理由不能再用，每人只能准一次。</p>
+  </section>
+  <section class="counts" aria-label="統計">
+    <div><b id="c-total">0</b><span>送出</span></div>
+    <div><b id="c-pass">0</b><span>准假</span></div>
+    <div><b id="c-fail">0</b><span>駁回</span></div>
+    <div><b id="c-push">0</b><span>push</span></div>
+  </section>
+  <section class="board">
+    <h2>准假排行榜</h2>
+    <ol id="board"></ol>
+  </section>
+  <form class="sim" id="sim" hidden>
+    <input name="display_name" placeholder="名字" required>
+    <textarea name="text" placeholder="模擬請假信" required></textarea>
+    <button type="submit">送出</button>
+  </form>
+</aside>
+<main>
+  <div id="feed"><p class="waiting">等第一封請假信進來</p></div>
+</main>
+
+<script>
+const TOOL_LABELS = {
+  get_user_status: "查詢這個人的請假紀錄",
+  list_approved_reasons: "翻閱已經准過的理由",
+  approve_leave: "準備蓋章准假",
+  reject_leave: "寫駁回理由",
+};
+const RESULT_LABELS = {
+  conflict: "有人剛好用了相近的理由，重新比對",
+  already_approved: "這個人已經准過假了",
+  rejected_by_system: "連續撞理由，系統駁回",
+  error: "參數有誤，重來一次",
+};
+const REJECT_LABELS = {
+  missing_info: "資訊不完整", too_vague: "不夠具體", not_logical: "不合邏輯",
+  not_funny: "不夠好笑", duplicate: "理由重複", already_approved: "已經准過假",
+};
+
+const cards = new Map();   // submission_id -> state
+const order = [];          // submission ids, oldest first
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+}
+function hhmm(iso) { return iso ? iso.slice(11, 16) : ""; }
+
+function card(id) {
+  if (!cards.has(id)) { cards.set(id, {id, steps: [], fresh: false}); order.push(id); }
+  return cards.get(id);
+}
+
+function apply(e, live) {
+  const id = e.submission_id;
+  if (!id) return;
+  const c = card(id);
+  switch (e.type) {
+    case "submission_received":
+    case "submission_ignored":
+      Object.assign(c, {name: e.display_name, text: e.text, time: hhmm(e.received_wall), source: e.source,
+                        ignored: e.type === "submission_ignored"});
+      break;
+    case "agent_started": c.started = true; break;
+    case "agent_step":
+      if (e.kind === "tool_call") c.steps.push({text: TOOL_LABELS[e.name] || e.name});
+      else c.steps.push({text: "人資長：" + e.detail.slice(0, 60)});
+      break;
+    case "tool_result":
+      if (RESULT_LABELS[e.status]) c.steps.push({text: RESULT_LABELS[e.status], alert: true});
+      break;
+    case "verdict": c.verdict = e; c.fresh = live; break;
+    case "agent_failed": c.failed = e.reason; c.fresh = live; break;
+    case "message_sent": c.delivery = e; break;
+    case "message_failed": c.deliveryFailed = e; break;
+  }
+}
+
+function sealHtml(c) {
+  const cls = c.fresh ? " stamped" : "";
+  if (c.ignored) return `<div class="seal pending">已忽略</div>`;
+  if (c.verdict) return `<div class="seal${cls}" aria-label="${c.verdict.approved ? "准假" : "駁回"}">${c.verdict.approved ? "准" : "駁"}</div>`;
+  if (c.failed) return `<div class="seal fail${cls}">失敗</div>`;
+  return `<div class="seal pending">${c.started ? "審核中" : "排隊中"}</div>`;
+}
+
+function deliveryHtml(c) {
+  if (c.deliveryFailed) return `<span class="delivery push">送出失敗</span>`;
+  if (!c.delivery) return "";
+  const m = c.delivery.method;
+  const label = m === "reply" ? "已回覆" : m === "push" ? "push 送出" : "模擬";
+  return `<span class="delivery ${m === "push" ? "push" : ""}">${label}｜${c.delivery.elapsed_seconds} 秒</span>`;
+}
+
+function resultHtml(c) {
+  const v = c.verdict;
+  if (!v) return c.failed ? `<div class="result">人資長沒審完（${esc(c.failed)}），已請對方重送。</div>` : "";
+  if (!v.approved) {
+    return `<div class="result"><b>${esc(REJECT_LABELS[v.reject_type] || v.reject_type)}</b>：${esc(v.body)}</div>`;
+  }
+  const s = v.scores || {};
+  return `<div class="result">
+    <div class="scores"><span>合理性 ${s.reasonable}</span><span>說服力 ${s.persuasive}</span><span>創新性 ${s.creative}</span><span class="total">總分 ${v.total}/30</span></div>
+    <div class="why">${esc(v.score_rationale)}</div>
+    <div>${esc(v.body)}</div>
+    <div class="comment">總評：${esc(v.overall_comment)}</div>
+  </div>`;
+}
+
+function render() {
+  const feed = document.getElementById("feed");
+  const shown = order.slice(-12).reverse().map(id => cards.get(id)).filter(c => c.name !== undefined);
+  if (shown.length) {
+    feed.innerHTML = shown.map(c => `
+      <article class="form${c.ignored ? " ignored" : ""}">
+        <header>
+          <span class="who">${esc(c.name)}</span>
+          <span class="meta">${esc(c.time)}${c.source === "sim" ? "｜模擬" : ""}</span>
+          ${deliveryHtml(c)}
+        </header>
+        <div class="letter">${esc(c.text)}</div>
+        ${sealHtml(c)}
+        <ul class="steps">${c.steps.map(s => `<li class="${s.alert ? "alert" : ""}">${esc(s.text)}</li>`).join("")}</ul>
+        ${resultHtml(c)}
+      </article>`).join("");
+  }
+  cards.forEach(c => { c.fresh = false; });
+
+  const all = [...cards.values()].filter(c => c.name !== undefined && !c.ignored);
+  const passed = all.filter(c => c.verdict && c.verdict.approved);
+  document.getElementById("c-total").textContent = all.length;
+  document.getElementById("c-pass").textContent = passed.length;
+  document.getElementById("c-fail").textContent = all.filter(c => c.verdict && !c.verdict.approved).length;
+  document.getElementById("c-push").textContent = all.filter(c => c.delivery && c.delivery.method === "push").length;
+
+  const board = document.getElementById("board");
+  const top = passed.sort((a, b) => b.verdict.total - a.verdict.total).slice(0, 10);
+  board.innerHTML = top.length
+    ? top.map((c, i) => `<li><span class="rank">${i + 1}</span><span class="name">${esc(c.name)}</span><span class="pts">${c.verdict.total}</span></li>`).join("")
+    : `<li class="empty">還沒有人准假</li>`;
+}
+
+let scheduled = false;
+function schedule() {
+  if (scheduled) return;
+  scheduled = true;
+  requestAnimationFrame(() => { scheduled = false; render(); });
+}
+
+async function init() {
+  const cfg = await fetch("/api/config").then(r => r.json());
+  document.getElementById("oa-id").textContent = cfg.oa_id || "";
+  if (cfg.has_qr) { const img = document.getElementById("qr"); img.src = "/qr"; img.hidden = false; }
+  if (cfg.simulator) {
+    const form = document.getElementById("sim");
+    form.hidden = false;
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      await fetch("/api/simulate", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+      form.text.value = "";
+    });
+  }
+  connect();
+}
+
+function connect() {
+  // On reconnect the server replays history, so start from a clean state.
+  cards.clear(); order.length = 0;
+  const started = Date.now();
+  const es = new EventSource("/events");
+  es.onmessage = msg => {
+    const e = JSON.parse(msg.data);
+    // Events replayed in the first moment after connecting are history: no stamp animation.
+    apply(e, Date.now() - started > 1500);
+    schedule();
+  };
+  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+}
+
+init();
+</script>
+</body>
+</html>
