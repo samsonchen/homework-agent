@@ -157,7 +157,7 @@ claude -p "<submission 內容>" \
 |---|---|---|
 | `get_user_status` | 無 | 顯示名稱、是否已准假、已准假的理由、本次之前的送出次數 |
 | `list_approved_reasons` | 無 | 所有已准假理由（類別、細節、准假者顯示名稱）。同時記下本次執行看到的版本 |
-| `approve_leave` | 請假時間、時長、理由類別、理由細節、三項分數、評分理由、總評、回覆內文、`rechecked_against`（選填） | `ok`、`conflict`（附上新增的理由）、`already_approved` |
+| `approve_leave` | 請假時間、時長、理由類別、理由細節、三項分數、評分理由、總評、回覆內文、`days`（行事曆上的星期，見 5.4）、`rechecked_against`（選填） | `ok`、`conflict`（附上新增的理由）、`already_approved` |
 | `reject_leave` | 駁回類型、駁回原因、回覆內文 | `ok` |
 
 駁回類型：`missing_info`、`too_vague`、`not_logical`、`not_funny`、`duplicate`、`already_approved`。
@@ -178,6 +178,16 @@ dashboard 會顯示 conflict，觀眾可以看到 Agent 重新檢查。
 
 考慮過一次只跑一個 Agent，沒選，因為 30 人同時送出時後面的人一定超過一分鐘，全部變成 push。
 
+### 5.4 一週行事曆的排法
+
+大螢幕有一張星期一到星期日的行事曆，標出每個准假的人。請假時間多半是自由文字，甚至是虛構的，所以由 Agent 決定排在哪幾天：
+
+- `approve_leave` 必填 `days`，值為 `mon` `tue` `wed` `thu` `fri` `sat` `sun` 中的一個或多個。空的或不在清單內就回 `error`。系統去掉重複，依星期一到星期日排序後存入。
+- 使用者訊息會附上收到時是星期幾，讓 Agent 換算「明天」「後天」。
+- 指定星期幾就用那天；指定日期就換算成星期幾；請多天就從開始那天連續排，過了星期日接回星期一，最多七天；虛構時間有提到星期幾就用它，沒有就由 Agent 挑最貼近或最好笑的一天。
+- 行事曆只用來顯示，不影響准駁。考慮過「某天請假人數太多就駁回」，沒選，因為會多一條判斷規則，改變活動前已定案的評分標準。
+- 舊的 `state.json` 沒有 `days` 欄位時視為空清單，不會出錯。
+
 ## 6. 資料
 
 | 檔案 | 內容 | 用途 |
@@ -195,6 +205,7 @@ dashboard 會顯示 conflict，觀眾可以看到 Agent 重新檢查。
   - 如何參加：OA QR code 與 ID、請假信必須包含的三項（什麼時候、請多久、原因）、要好笑且合邏輯、每人只能准一次
   - 統計：送出數、准假數、駁回數、push 數
   - 排行榜：准假者依總分排序
+- 一週行事曆：在動態區上方，星期一到星期日七欄。每欄列出當天請假的人的顯示名稱，最多顯示 6 個，其餘顯示「還有 N 人」；欄位標題顯示當天請假人數。今天那一欄加上標示。新准假的名字出現時有一個短暫的進場動畫。
 - 動態區：每則 submission 一張卡片，依時間排序，顯示
   - 顯示名稱、原文、收到時間
   - Agent 的工具呼叫步驟（即時出現）
@@ -208,16 +219,23 @@ dashboard 會顯示 conflict，觀眾可以看到 Agent 重新檢查。
 
 按 Ctrl+C 後：
 
-1. 停止接收新的 webhook。
-2. 等待執行中的 Agent 結束，最多 `AGENT_TIMEOUT_SECONDS`，逾時強制結束。
-3. 如果有任何 submission，產生 `reports/請假報告-YYYYMMDD-HHMM.pdf`。
-4. 關閉 `cloudflared`。
+1. 不再受理新的請假信（webhook 仍回 200，但新訊息不處理）。
+2. 等待執行中與排隊中的 Agent 結束，最多 `AGENT_TIMEOUT_SECONDS`，逾時強制結束。這段期間 web server 與 MCP 端點繼續運作，dashboard 也繼續更新。
+3. 關閉 web server。
+4. 如果有任何 submission，產生 `reports/請假報告-YYYYMMDD-HHMM.pdf`。產生失敗只記錄錯誤，不影響後續步驟。
+5. 關閉 `cloudflared`。
+
+細節：
+
+- `claude -p` 與 `cloudflared` 在獨立的 process session 中執行，終端機的 Ctrl+C 不會直接把它們關掉，由程式在上述步驟中處理。
+- 停止期間再按 Ctrl+C 只會顯示「Still stopping, please wait...」，不會中斷報告產生。
+- PDF 表格每格最多 300 字，超過以「…」截斷，避免超長請假信讓排版失敗。
 
 PDF 使用系統字型 STHeiti，內容：
 
 - 統計：送出數、准假數、駁回數、push 數
 - 排行榜
-- 每則准假：顯示名稱、原文、請假時間、時長、理由、三項分數、總分、評分理由、總評
+- 每則准假：顯示名稱、原文、請假時間、時長、行事曆上的星期、理由、三項分數、總分、評分理由、總評
 - 每則駁回：顯示名稱、原文、駁回原因
 
 `reports/` 不進 git。
