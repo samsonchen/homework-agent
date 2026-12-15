@@ -60,8 +60,8 @@ uv run homework-agent --tunnel-config ~/.cloudflared/<name>.yml [--reset] [--sim
 | `MAX_CONCURRENCY` | `10` | 同時執行的 `claude -p` 上限 |
 | `REPLY_DEADLINE_SECONDS` | `50` | 超過就改用 push |
 | `AGENT_TIMEOUT_SECONDS` | `120` | 超過就強制結束 Agent |
-| `OA_QR_IMAGE` | 無 | OA 加好友 QR code 圖檔路徑，顯示在大螢幕 |
-| `OA_ID` | 無 | OA 的 ID（例如 `@xxxx`），顯示在大螢幕 |
+| `OA_QR_IMAGE` | 無 | OA 加好友 QR code 圖檔路徑，顯示在大螢幕。本 OA 的圖檔在 `assets/oa-qr.png` |
+| `OA_ID` | 無 | OA 的 ID，顯示在大螢幕。本 OA 為 `@289imqry` |
 
 ### 3.3 啟動檢查
 
@@ -109,7 +109,7 @@ uv run homework-agent --tunnel-config ~/.cloudflared/<name>.yml [--reset] [--sim
 - 超過期限：Agent 繼續執行，完成後用 push API 送一次。push 失敗就記錄並顯示在 dashboard，不重試。
 - Agent 超過 `AGENT_TIMEOUT_SECONDS`、程式錯誤，或結束時沒有呼叫 `approve_leave` 或 `reject_leave`：送一則固定道歉訊息請使用者再送一次（一樣依期限選 reply 或 push），本次不算准假。
 
-LINE 的 reply token 必須在約一分鐘內使用才能用免費回覆；push 每月免費 200 則。現場約 30 人，最壞情況全部走 push 也在額度內。（待確認：在 OA Manager 確認目前方案的 reply 與 push 計費方式。）
+OA 為輕用量方案（@289imqry）：每月免費訊息 200 則，不能加購。依 LINE Messaging API 官方定價說明，reply 不計入則數，push 計入。reply token 約在一分鐘內有效。現場約 30 人，最壞情況全部走 push 也在額度內；超過 200 則後 push 會失敗，依規則記錄為 `message_failed`。
 
 ### 4.4 回覆訊息格式
 
@@ -232,8 +232,8 @@ PDF 使用系統字型 STHeiti，內容：
 | `docs/line-integration.md` | 開啟 Messaging API、取得 channel secret 與 access token、設定 webhook URL、關閉 webhook 重送 |
 | `docs/operation.md` | 安裝、`.env` 設定、啟動、資料重設、活動前演練清單 |
 
-## 10. 待確認
+## 10. 本次活動的 Tunnel
 
-- LINE OA 目前方案的 reply 與 push 計費方式。
-- OA QR code 圖檔與 OA ID。
-- 要使用的 Tunnel YML 與其 ingress hostname。
+- Tunnel 名稱 `homework-agent`，hostname `leave.ars-voting.site`，本機 port 8010。
+- 設定檔 `~/.cloudflared/homework-agent.yml`，credentials 也在 `~/.cloudflared/`。兩者都不放進 repo，`.gitignore` 也擋掉常見的 tunnel 設定檔名。
+- LINE webhook URL：`https://leave.ars-voting.site/webhook`。

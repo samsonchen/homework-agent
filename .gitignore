@@ -228,3 +228,9 @@ __marimo__/
 # Runtime data and reports
 data/
 reports/
+
+# Cloudflare tunnel configs and credentials (keep in ~/.cloudflared)
+.cloudflared/
+cloudflared*.yml
+tunnel*.yml
+*.cloudflared.json
