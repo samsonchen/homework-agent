@@ -103,6 +103,7 @@ class Pipeline:
             "score_rationale": verdict.score_rationale, "overall_comment": verdict.overall_comment,
             "category": r.category if r else None, "detail": r.detail if r else None,
             "when": r.when if r else None, "duration": r.duration if r else None,
+            "days": r.days if r else None,
         })
         return verdict
 

@@ -172,7 +172,7 @@ Agent 必須以 `approve_leave`（回傳 `ok`）或 `reject_leave` 結束，兩�
 2. Agent 呼叫 `approve_leave` 時，系統在鎖內檢查：從步驟 1 之後是否有新的准假理由。
 3. 沒有：寫入，回 `ok`。
 4. 有：不寫入，回 `conflict` 並列出新理由。Agent 判斷是否重複，重複就改呼叫 `reject_leave`（類型 `duplicate`），不重複就帶 `rechecked_against` 再呼叫一次 `approve_leave`。
-5. 同一次執行最多呼叫 `approve_leave` 三次，第三次仍 `conflict` 就由系統駁回。
+5. 同一次執行最多呼叫 `approve_leave` 六次，第六次仍 `conflict` 就由系統駁回。原本定為三次，模擬測試時四人同時送出就有人因為一直撞到別人剛准的理由而被駁回，所以放寬到六次；每次 `conflict` 只回傳上次檢查之後新增的理由，重新比對很快。
 
 dashboard 會顯示 conflict，觀眾可以看到 Agent 重新檢查。
 

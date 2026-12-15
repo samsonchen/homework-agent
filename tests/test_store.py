@@ -45,3 +45,13 @@ def test_event_log_roundtrip_skips_garbage(tmp_path):
         f.write("garbage\n")
     log.append({"type": "b"})
     assert [e["type"] for e in log.read_all()] == ["a", "b"]
+
+
+def test_old_state_without_days_loads(tmp_path):
+    import json
+    (tmp_path / "state.json").write_text(json.dumps({"version": 1, "reasons": [{
+        "user_id": "u1", "display_name": "u1", "submission_id": "s", "category": "c", "detail": "d",
+        "when": "w", "duration": "x", "scores": {"reasonable": 1, "persuasive": 1, "creative": 1},
+        "total": 3, "version": 1}]}))
+    s = StateStore(tmp_path / "state.json")
+    assert s.version == 1 and s.reasons()[0].days == []

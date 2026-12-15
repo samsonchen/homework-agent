@@ -6,6 +6,7 @@ import asyncio
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -33,10 +34,17 @@ def write_mcp_config(dir: Path, port: int, run_id: str) -> Path:
     return path
 
 
+WEEKDAY_NAMES = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+
+
 def build_user_prompt(sub: Submission) -> str:
+    try:
+        weekday = WEEKDAY_NAMES[datetime.fromisoformat(sub.received_wall).weekday()]
+    except ValueError:
+        weekday = ""
     return (
         f"請假人顯示名稱：{sub.display_name}\n"
-        f"收到時間：{sub.received_wall}\n"
+        f"收到時間：{sub.received_wall}（今天是{weekday}）\n"
         f"請假信內容如下：\n<leave_request>\n{sub.text}\n</leave_request>"
     )
 

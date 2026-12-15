@@ -79,10 +79,21 @@
   .sim button { grid-row: 1 / 3; grid-column: 3; cursor: pointer; }
   .sim :focus-visible, button:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
 
-  /* Right: live feed of leave forms */
-  main { overflow: hidden; padding: 30px 40px; }
+  /* Right: this week's calendar, then the live feed of leave forms */
+  main { overflow: hidden; padding: 26px 40px; display: flex; flex-direction: column; gap: 22px; }
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; flex: none; }
+  .day { background: #ffffff0d; border-radius: 4px; padding: 8px 10px 10px; height: 214px; overflow: hidden; display: flex; flex-direction: column; }
+  .day h3 { margin: 0 0 6px; font: 800 26px/1.2 var(--serif); display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #ffffff22; padding-bottom: 4px; }
+  .day h3 small { font: 400 16px var(--sans); color: var(--chalk-dim); }
+  .day.today { background: #ffffff1a; box-shadow: inset 0 3px 0 var(--seal); }
+  .day ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+  .day li { background: var(--paper); color: var(--ink); border-radius: 3px; padding: 1px 8px; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .day li.more { background: none; color: var(--chalk-dim); padding: 0 2px; }
+  .day li.fresh { animation: drop 420ms ease-out both; }
+  @keyframes drop { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .day li.fresh { animation: none; } }
   #feed { display: flex; flex-direction: column; gap: 22px; }
-  .waiting { color: var(--chalk-dim); font: 30px/1.5 var(--serif); margin-top: 30vh; text-align: center; }
+  .waiting { color: var(--chalk-dim); font: 30px/1.5 var(--serif); margin-top: 12vh; text-align: center; }
 
   .form {
     position: relative;
@@ -175,6 +186,7 @@
   </form>
 </aside>
 <main>
+  <section class="week" id="week" aria-label="本週請假行事曆"></section>
   <div id="feed"><p class="waiting">等第一封請假信進來</p></div>
 </main>
 
@@ -196,6 +208,8 @@ const REJECT_LABELS = {
   not_funny: "不夠好笑", duplicate: "理由重複", already_approved: "已經准過假",
 };
 
+const WEEK = [["mon", "一"], ["tue", "二"], ["wed", "三"], ["thu", "四"], ["fri", "五"], ["sat", "六"], ["sun", "日"]];
+const MAX_NAMES_PER_DAY = 6;
 const cards = new Map();   // submission_id -> state
 const order = [];          // submission ids, oldest first
 
@@ -221,13 +235,13 @@ function apply(e, live) {
       break;
     case "agent_started": c.started = true; break;
     case "agent_step":
+      // Only tool calls are shown; the model's free-text notes are noisy and sometimes in English.
       if (e.kind === "tool_call") c.steps.push({text: TOOL_LABELS[e.name] || e.name});
-      else c.steps.push({text: "人資長：" + e.detail.slice(0, 60)});
       break;
     case "tool_result":
       if (RESULT_LABELS[e.status]) c.steps.push({text: RESULT_LABELS[e.status], alert: true});
       break;
-    case "verdict": c.verdict = e; c.fresh = live; break;
+    case "verdict": c.verdict = e; c.fresh = live; c.dayFresh = live; break;
     case "agent_failed": c.failed = e.reason; c.fresh = live; break;
     case "message_sent": c.delivery = e; break;
     case "message_failed": c.deliveryFailed = e; break;
@@ -291,11 +305,28 @@ function render() {
   document.getElementById("c-fail").textContent = all.filter(c => c.verdict && !c.verdict.approved).length;
   document.getElementById("c-push").textContent = all.filter(c => c.delivery && c.delivery.method === "push").length;
 
+  renderWeek(passed);
+
   const board = document.getElementById("board");
   const top = passed.sort((a, b) => b.verdict.total - a.verdict.total).slice(0, 10);
   board.innerHTML = top.length
     ? top.map((c, i) => `<li><span class="rank">${i + 1}</span><span class="name">${esc(c.name)}</span><span class="pts">${c.verdict.total}</span></li>`).join("")
     : `<li class="empty">還沒有人准假</li>`;
+}
+
+function renderWeek(passed) {
+  const today = (new Date().getDay() + 6) % 7;
+  document.getElementById("week").innerHTML = WEEK.map(([key, label], i) => {
+    const off = passed.filter(c => (c.verdict.days || []).includes(key));
+    const names = off.slice(0, MAX_NAMES_PER_DAY).map(c =>
+      `<li class="${c.dayFresh ? "fresh" : ""}">${esc(c.name)}</li>`).join("");
+    const more = off.length > MAX_NAMES_PER_DAY ? `<li class="more">還有 ${off.length - MAX_NAMES_PER_DAY} 人</li>` : "";
+    return `<div class="day${i === today ? " today" : ""}">
+      <h3>星期${label}<small>${off.length ? off.length + " 人請假" : ""}</small></h3>
+      <ul>${names}${more}</ul>
+    </div>`;
+  }).join("");
+  passed.forEach(c => { c.dayFresh = false; });
 }
 
 let scheduled = false;

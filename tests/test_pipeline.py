@@ -191,3 +191,20 @@ async def test_closing_pipeline_ignores_new_submissions(env):
     assert p.submit(sub("u1")) is False
     await p.drain(1)
     assert line.calls == [] and events == []
+
+
+async def test_verdict_event_carries_days(env):
+    make, line, events, clock, _ = env
+
+    def approving(tools):
+        async def agent(run_id, s, on_step):
+            await tools.list_approved_reasons(run_id)
+            await tools.approve_leave(run_id, when="週五", duration="一天", category="c", detail="d",
+                                      reasonable=5, persuasive=5, creative=5, score_rationale="r",
+                                      overall_comment="o", body="b", days=["fri"])
+            return AgentOutcome(ok=True, timed_out=False, error=None)
+        return agent
+    p = make(approving)
+    p.submit(sub("u1"))
+    await p.drain(5)
+    assert [e for e in events if e["type"] == "verdict"][0]["days"] == ["fri"]

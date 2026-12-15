@@ -21,6 +21,14 @@ REJECT_LABELS = {
 }
 
 
+WEEKDAY_CHARS = {"mon": "一", "tue": "二", "wed": "三", "thu": "四", "fri": "五", "sat": "六", "sun": "日"}
+
+
+def weekday_label(days: list[str] | None) -> str:
+    chars = [WEEKDAY_CHARS[d] for d in days or [] if d in WEEKDAY_CHARS]
+    return "星期" + "、".join(chars) if chars else ""
+
+
 @dataclass
 class Summary:
     total: int = 0
@@ -95,7 +103,7 @@ def build_report(events: list[dict], out_dir: Path, now: datetime, font_path: Pa
             sc = r.get("scores") or {}
             rows.append([
                 p(r["display_name"]), p(r["text"], small),
-                p(f"{r.get('when')}／{r.get('duration')}／{r.get('category')}：{r.get('detail')}", small),
+                p(f"{r.get('when')}／{r.get('duration')}（{weekday_label(r.get('days'))}）／{r.get('category')}：{r.get('detail')}", small),
                 Paragraph(f"合理 {sc.get('reasonable')}<br/>說服 {sc.get('persuasive')}<br/>"
                           f"創新 {sc.get('creative')}<br/>總分 {r.get('total')}", small),
                 p(f"{r.get('score_rationale') or ''}\n總評：{r.get('overall_comment') or ''}", small),

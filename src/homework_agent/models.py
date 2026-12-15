@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 
@@ -30,6 +30,7 @@ class ApprovedReason:
     scores: dict[str, int]
     total: int
     version: int
+    days: list[str] = field(default_factory=list)  # weekdays on the demo calendar: mon..sun
 
 
 @dataclass

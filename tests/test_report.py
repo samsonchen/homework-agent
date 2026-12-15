@@ -41,3 +41,10 @@ def test_very_long_text_still_builds(tmp_path):
     events[4]["reject_reason"] = "長" * 3000
     out = build_report(events, tmp_path, datetime(2026, 12, 16, 20, 6))
     assert out.read_bytes()[:4] == b"%PDF"
+
+
+def test_weekday_label():
+    from homework_agent.report import weekday_label
+    assert weekday_label(["wed", "thu"]) == "星期三、四"
+    assert weekday_label([]) == ""
+    assert weekday_label(None) == ""

@@ -85,3 +85,8 @@ async def test_run_agent_child_in_own_session(tmp_path):
                           lambda s: None, timeout=5)
     pgid = int(out_file.read_text().split()[-1])
     assert out.ok and pgid != os.getpgid(0)
+
+
+def test_user_prompt_states_weekday():
+    sub = Submission("s1", "u1", "小明", "明天請假", 0.0, "2026-12-16T19:00:00+08:00", "rt", "line")
+    assert "星期三" in build_user_prompt(sub)
