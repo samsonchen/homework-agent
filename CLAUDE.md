@@ -4,7 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project status
 
-Greenfield: no code, build, or test tooling exists yet. The spec is `docs/requirements.md` (Traditional Chinese, with the event poster at `docs/poster.jpeg`). Read it before designing anything. The `.gitignore` is the standard Python template, so Python is the expected stack. Update this file with real build, run, and test commands once they exist.
+Greenfield: no code, build, or test tooling exists yet. Read these before designing or changing anything (all Traditional Chinese):
+- `docs/requirements.md`: the original requirements (event poster at `docs/poster.jpeg`).
+- `docs/specifications.md`: settled design decisions (architecture, `claude -p` invocation, MCP tools, reply/push rules, data files, dashboard, PDF). It takes precedence over the summary below.
+- `docs/scoring.md`: the approval and scoring rubric, which is also loaded into the agent's system prompt, so edits to it change agent behavior.
+
+The `.gitignore` is the standard Python template, so Python is the expected stack. Update this file with real build, run, and test commands once they exist.
 
 ## What this is
 
@@ -36,5 +41,6 @@ Required documentation, because the presenter is new to LINE:
 
 ## Conventions
 
-- User-facing text (LINE replies, dashboard, PDF, docs) is Traditional Chinese (Taiwan). Never use Simplified Chinese.
+- User-facing text (LINE replies, dashboard, PDF) is Traditional Chinese (Taiwan). Never use Simplified Chinese.
+- Document language: high-level documents (requirements, specifications, setup and operation guides, README) are written in Traditional Chinese (Taiwan). Implementation-level documents (design notes, code comments, API and module docs, implementation plans) may be written in English.
 - LINE channel secrets, access tokens, LLM API keys, and Cloudflare tunnel credentials must never be committed. Keep them in `.env` (already gitignored) or in files outside the repo.

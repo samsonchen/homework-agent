@@ -1,1 +1,1 @@
-# homework_agent
+# homework-agent
