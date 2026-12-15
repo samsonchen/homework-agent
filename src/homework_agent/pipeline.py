@@ -33,11 +33,14 @@ class Pipeline:
         self._sem = asyncio.Semaphore(settings.max_concurrency)
         self._in_flight: set[str] = set()
         self._tasks: set[asyncio.Task] = set()
+        self.closing = False  # set on shutdown: new submissions are dropped
 
     def emit(self, event: dict) -> None:
         self.publish(self.log.append(event))
 
     def submit(self, sub: Submission) -> bool:
+        if self.closing:
+            return False
         if sub.user_id in self._in_flight:
             self.emit({"type": "submission_ignored", "submission_id": sub.id, "display_name": sub.display_name,
                        "text": sub.text, "source": sub.source, "received_wall": sub.received_wall})

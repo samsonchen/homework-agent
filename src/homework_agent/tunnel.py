@@ -12,6 +12,7 @@ def start_tunnel(config: Path, log_path: Path) -> subprocess.Popen:
     return subprocess.Popen(
         ["cloudflared", "tunnel", "--config", str(config), "run"],
         stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+        start_new_session=True,  # stopped by stop_tunnel, not by terminal Ctrl+C
     )
 
 

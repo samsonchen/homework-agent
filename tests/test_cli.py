@@ -38,14 +38,17 @@ def test_prereq_ok(monkeypatch):
     assert check_prerequisites() == []
 
 
-def test_quiet_server_does_not_reraise_sigint():
-    server = QuietServer(uvicorn.Config(app=None))
-    server.handle_exit(signal.SIGINT, None)
-    assert server.should_exit and server._captured_signals == []
-
-
-def test_quiet_server_runs_on_exit_callback():
+def test_first_sigint_starts_graceful_stop_without_exiting():
     calls = []
     server = QuietServer(uvicorn.Config(app=None), on_exit=lambda: calls.append(1))
     server.handle_exit(signal.SIGINT, None)
     assert calls == [1]
+    assert not server.should_exit and server._captured_signals == []
+
+
+def test_second_sigint_is_ignored():
+    calls = []
+    server = QuietServer(uvicorn.Config(app=None), on_exit=lambda: calls.append(1))
+    server.handle_exit(signal.SIGINT, None)
+    server.handle_exit(signal.SIGINT, None)
+    assert calls == [1] and not server.should_exit

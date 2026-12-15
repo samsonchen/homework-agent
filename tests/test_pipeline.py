@@ -182,3 +182,12 @@ async def test_event_order_and_log(env):
     assert types == ["submission_received", "agent_started", "agent_step", "verdict", "message_sent"]
     assert all(e["submission_id"] == "u1-s" for e in events)
     assert [e["type"] for e in log.read_all()] == types
+
+
+async def test_closing_pipeline_ignores_new_submissions(env):
+    make, line, events, clock, _ = env
+    p = make(rejecting_agent)
+    p.closing = True
+    assert p.submit(sub("u1")) is False
+    await p.drain(1)
+    assert line.calls == [] and events == []

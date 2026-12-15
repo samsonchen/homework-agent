@@ -75,3 +75,13 @@ async def test_run_agent_streams_steps():
 async def test_run_agent_nonzero_exit():
     out = await run_agent(["false"], lambda s: None, timeout=5)
     assert not out.ok and not out.timed_out and out.error
+
+
+async def test_run_agent_child_in_own_session(tmp_path):
+    # Terminal Ctrl+C must not reach the claude child: it runs in its own session.
+    import os
+    out_file = tmp_path / "sid"
+    out = await run_agent(["sh", "-c", f"ps -o sess= -p $$ > {out_file}; ps -o pgid= -p $$ >> {out_file}"],
+                          lambda s: None, timeout=5)
+    pgid = int(out_file.read_text().split()[-1])
+    assert out.ok and pgid != os.getpgid(0)

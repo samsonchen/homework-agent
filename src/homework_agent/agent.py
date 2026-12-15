@@ -93,6 +93,7 @@ async def run_agent(cmd: list[str], on_step: Callable[[AgentStep], None], timeou
     proc = await asyncio.create_subprocess_exec(
         *cmd, cwd=cwd, stdin=asyncio.subprocess.DEVNULL,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE, limit=10 * 1024 * 1024,
+        start_new_session=True,  # keep terminal Ctrl+C away from the agent so shutdown can let it finish
     )
 
     async def pump() -> None:

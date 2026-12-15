@@ -8,6 +8,7 @@ import dataclasses
 import logging
 import os
 import shutil
+import signal
 import sys
 import tempfile
 from datetime import datetime
@@ -33,17 +34,27 @@ REPORTS = ROOT / "reports"
 
 
 class QuietServer(uvicorn.Server):
-    """uvicorn re-raises Ctrl+C after shutdown, which would cancel our cleanup (drain, PDF, tunnel stop)."""
+    """Ctrl+C starts a graceful stop instead of stopping uvicorn at once.
+
+    The first SIGINT calls on_exit, which drains running agents while the server (and the MCP
+    endpoint they need) keeps running, then sets should_exit. Later SIGINTs are ignored.
+    uvicorn's own re-raise of the signal is suppressed because it would cancel our cleanup.
+    """
 
     def __init__(self, config: uvicorn.Config, on_exit=None):
         super().__init__(config)
         self._on_exit = on_exit
+        self._stopping = False
 
     def handle_exit(self, sig, frame) -> None:
-        super().handle_exit(sig, frame)
-        self._captured_signals.clear()
+        if self._stopping:
+            print("Still stopping, please wait...", flush=True)
+            return
+        self._stopping = True
         if self._on_exit:
             self._on_exit()
+        else:
+            self.should_exit = True
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -111,18 +122,34 @@ async def _serve(settings, tunnel, args) -> None:
     print(f"Webhook URL: https://{tunnel.hostname}/webhook")
     print(f"Model:       {settings.claude_model}")
     print("Press Ctrl+C to stop and write the PDF report.\n")
+    loop = asyncio.get_running_loop()
+    server: QuietServer
+
+    async def graceful_stop() -> None:
+        print("\nStopping: no new requests; waiting for running agents...", flush=True)
+        pipeline.closing = True
+        await pipeline.drain(settings.agent_timeout_seconds)
+        broadcaster.close()
+        server.should_exit = True
+
+    def on_exit() -> None:
+        # Called from a signal handler: hand the work to the event loop.
+        loop.call_soon_threadsafe(lambda: asyncio.ensure_future(graceful_stop()))
+
     server = QuietServer(uvicorn.Config(app, host="127.0.0.1", port=tunnel.port, log_level="warning",
-                                           timeout_graceful_shutdown=3), on_exit=broadcaster.close)
+                                        timeout_graceful_shutdown=3), on_exit=on_exit)
     try:
         await server.serve()
     finally:
-        print("\nStopping: waiting for running agents...")
-        await pipeline.drain(settings.agent_timeout_seconds)
-        _write_report(log)
-        stop_tunnel(proc)
-        await http.aclose()
-        shutil.rmtree(work, ignore_errors=True)
-        print("Stopped.")
+        signal.signal(signal.SIGINT, lambda *_: print("Still stopping, please wait...", flush=True))
+        try:
+            await pipeline.drain(settings.agent_timeout_seconds)
+            _write_report(log)
+        finally:
+            stop_tunnel(proc)
+            await http.aclose()
+            shutil.rmtree(work, ignore_errors=True)
+            print("Stopped.")
 
 
 def _write_report(log: EventLog) -> None:
@@ -130,6 +157,10 @@ def _write_report(log: EventLog) -> None:
         from .report import build_report
     except ImportError:
         return
-    path = build_report(log.read_all(), REPORTS, datetime.now())
+    try:
+        path = build_report(log.read_all(), REPORTS, datetime.now())
+    except Exception:
+        logging.getLogger(__name__).exception("PDF report failed")
+        return
     if path:
         print(f"Report: {path}")

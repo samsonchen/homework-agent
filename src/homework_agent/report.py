@@ -65,7 +65,7 @@ def build_report(events: list[dict], out_dir: Path, now: datetime, font_path: Pa
     small = ParagraphStyle("s", parent=body, fontSize=9, leading=13)
 
     def p(text, style=body):
-        return Paragraph(_esc(text), style)
+        return Paragraph(_esc(_clip(text)), style)
 
     def table(rows, widths):
         t = Table(rows, colWidths=widths, repeatRows=1)
@@ -117,6 +117,14 @@ def build_report(events: list[dict], out_dir: Path, now: datetime, font_path: Pa
     SimpleDocTemplate(str(out), pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
                       topMargin=15 * mm, bottomMargin=15 * mm, title="請假報告").build(story)
     return out
+
+
+MAX_CELL_CHARS = 300
+
+
+def _clip(value) -> str:
+    text = str(value if value is not None else "")
+    return text if len(text) <= MAX_CELL_CHARS else text[:MAX_CELL_CHARS] + "…"
 
 
 def _esc(value) -> str:
