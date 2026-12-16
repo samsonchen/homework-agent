@@ -37,7 +37,8 @@
     display: flex;
     flex-direction: column;
     gap: 26px;
-    overflow: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: #ffffff40 transparent;
   }
   h1 {
     font: 900 64px/1.1 var(--serif);
@@ -74,6 +75,7 @@
   .board .empty { color: var(--chalk-dim); font-size: 19px; }
 
   .sim { margin-top: auto; display: grid; grid-template-columns: 8em 1fr auto; gap: 8px; }
+  .sim[hidden] { display: none; }
   .sim input, .sim textarea, .sim button { font: 16px var(--sans); border-radius: 4px; border: 1px solid #ffffff30; background: #0000002a; color: var(--chalk); padding: 6px 8px; }
   .sim textarea { grid-column: 1 / 3; height: 3.2em; resize: none; }
   .sim button { grid-row: 1 / 3; grid-column: 3; cursor: pointer; }
@@ -82,7 +84,7 @@
   /* Right: this week's calendar, then the live feed of leave forms */
   main { overflow: hidden; padding: 26px 40px; display: flex; flex-direction: column; gap: 22px; }
   .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; flex: none; }
-  .day { background: #ffffff0d; border-radius: 4px; padding: 8px 10px 10px; height: 214px; overflow: hidden; display: flex; flex-direction: column; }
+  .day { background: #ffffff0d; border-radius: 4px; padding: 8px 10px 10px; height: 228px; overflow: hidden; display: flex; flex-direction: column; }
   .day h3 { margin: 0 0 6px; font: 800 26px/1.2 var(--serif); display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #ffffff22; padding-bottom: 4px; }
   .day h3 small { font: 400 16px var(--sans); color: var(--chalk-dim); }
   .day.today { background: #ffffff1a; box-shadow: inset 0 3px 0 var(--seal); }
@@ -92,7 +94,22 @@
   .day li.fresh { animation: drop 420ms ease-out both; }
   @keyframes drop { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .day li.fresh { animation: none; } }
-  #feed { display: flex; flex-direction: column; gap: 22px; }
+  .feed-wrap { position: relative; flex: 1; min-height: 0; }
+  #feed {
+    height: 100%; overflow-y: auto; overscroll-behavior: contain;
+    display: flex; flex-direction: column; gap: 22px;
+    padding-right: 12px;
+    scrollbar-width: thin; scrollbar-color: #ffffff40 transparent;
+  }
+  #feed:focus-visible { outline: 2px solid var(--chalk); outline-offset: 4px; }
+  #feed .form { flex: none; }
+  .to-latest {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: var(--seal); color: #fff; border: 0; border-radius: 999px;
+    padding: 8px 22px; font: 700 20px var(--sans); cursor: pointer;
+    box-shadow: 0 4px 14px #0006;
+  }
+  .to-latest[hidden] { display: none; }
   .waiting { color: var(--chalk-dim); font: 30px/1.5 var(--serif); margin-top: 12vh; text-align: center; }
 
   .form {
@@ -187,7 +204,10 @@
 </aside>
 <main>
   <section class="week" id="week" aria-label="本週請假行事曆"></section>
-  <div id="feed"><p class="waiting">等第一封請假信進來</p></div>
+  <div class="feed-wrap">
+    <div id="feed" tabindex="0" aria-label="請假信"><p class="waiting">等第一封請假信進來</p></div>
+    <button type="button" class="to-latest" id="to-latest" hidden>回到最新</button>
+  </div>
 </main>
 
 <script>
@@ -209,7 +229,7 @@ const REJECT_LABELS = {
 };
 
 const WEEK = [["mon", "一"], ["tue", "二"], ["wed", "三"], ["thu", "四"], ["fri", "五"], ["sat", "六"], ["sun", "日"]];
-const MAX_NAMES_PER_DAY = 6;
+const MAX_NAMES_PER_DAY = 4;  // with the "還有 N 人" line, this is what fits in a .day box
 const cards = new Map();   // submission_id -> state
 const order = [];          // submission ids, oldest first
 
@@ -279,12 +299,30 @@ function resultHtml(c) {
   </div>`;
 }
 
+// While the presenter is scrolled down reading an older card, keep that card
+// still when new cards arrive at the top or cards above it grow.
+function feedAnchor(feed) {
+  if (feed.scrollTop < 4) return null;
+  const top = feed.getBoundingClientRect().top;
+  for (const el of feed.children) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom > top) return {id: el.dataset.id, offset: r.top - top};
+  }
+  return null;
+}
+function restoreAnchor(feed, anchor) {
+  if (!anchor) return;
+  const el = feed.querySelector(`[data-id="${CSS.escape(anchor.id)}"]`);
+  if (el) feed.scrollTop += el.getBoundingClientRect().top - feed.getBoundingClientRect().top - anchor.offset;
+}
+
 function render() {
   const feed = document.getElementById("feed");
-  const shown = order.slice(-12).reverse().map(id => cards.get(id)).filter(c => c.name !== undefined);
+  const shown = order.slice().reverse().map(id => cards.get(id)).filter(c => c.name !== undefined);
   if (shown.length) {
+    const anchor = feedAnchor(feed);
     feed.innerHTML = shown.map(c => `
-      <article class="form${c.ignored ? " ignored" : ""}">
+      <article class="form${c.ignored ? " ignored" : ""}" data-id="${esc(c.id)}">
         <header>
           <span class="who">${esc(c.name)}</span>
           <span class="meta">${esc(c.time)}${c.source === "sim" ? "｜模擬" : ""}</span>
@@ -295,6 +333,7 @@ function render() {
         <ul class="steps">${c.steps.map(s => `<li class="${s.alert ? "alert" : ""}">${esc(s.text)}</li>`).join("")}</ul>
         ${resultHtml(c)}
       </article>`).join("");
+    restoreAnchor(feed, anchor);
   }
   cards.forEach(c => { c.fresh = false; });
 
@@ -368,6 +407,15 @@ function connect() {
 }
 
 init();
+{
+  const feed = document.getElementById("feed");
+  const btn = document.getElementById("to-latest");
+  feed.addEventListener("scroll", () => { btn.hidden = feed.scrollTop < 40; }, {passive: true});
+  btn.addEventListener("click", () => {
+    const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    feed.scrollTo({top: 0, behavior: smooth ? "smooth" : "auto"});
+  });
+}
 </script>
 </body>
 </html>
