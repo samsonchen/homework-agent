@@ -119,6 +119,7 @@ async def _serve(settings, tunnel, args) -> None:
 
     proc = start_tunnel(args.tunnel_config, DATA / "cloudflared.log")
     print(f"\nDashboard:   http://localhost:{tunnel.port}/")
+    print(f"Remote view: https://{tunnel.hostname}/")
     print(f"Webhook URL: https://{tunnel.hostname}/webhook")
     print(f"Model:       {settings.claude_model}")
     print("Press Ctrl+C to stop and write the PDF report.\n")

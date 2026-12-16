@@ -42,12 +42,26 @@ uv run homework-agent --tunnel-config ~/.cloudflared/homework-agent.yml
 
 ```
 Dashboard:   http://localhost:8010/
+Remote view: https://leave.ars-voting.site/
 Webhook URL: https://leave.ars-voting.site/webhook
 Model:       claude-sonnet-5-5
 Press Ctrl+C to stop and write the PDF report.
 ```
 
 用瀏覽器開啟 Dashboard 網址，切成全螢幕（Chrome 按 `Ctrl+Cmd+F`），投影到大螢幕。畫面會自動更新，不用重新整理。
+
+### 用另一台電腦投影
+
+Agent 必須在有 Claude Code 的這台電腦上執行，但投影可以用另一台電腦。在投影的電腦上用瀏覽器開啟：
+
+```
+https://leave.ars-voting.site/
+```
+
+這是 webhook 同一個 tunnel，Agent 啟動後就能連，不用另外設定。斷線時頁面會自動重連並補回所有紀錄。
+
+- 知道這個網址的人都看得到畫面（跟投影內容相同）。
+- 加了 `--simulator` 時，模擬輸入框也會對外開放，任何人都能從這個網址送請假信。用另一台電腦投影時不要加 `--simulator`。
 
 可加的參數：
 
